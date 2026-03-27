@@ -1,0 +1,769 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>TikTok Web</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #000;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      touch-action: pan-y;
+      user-select: none;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Top bar */
+    .top-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 12px 16px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.6), transparent);
+    }
+
+    .top-bar .tab {
+      color: rgba(255,255,255,0.6);
+      font-size: 16px;
+      font-weight: 600;
+      margin: 0 16px;
+      padding-bottom: 4px;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.3s;
+    }
+
+    .top-bar .tab.active {
+      color: #fff;
+      border-bottom-color: #fff;
+    }
+
+    /* Slider container */
+    .slider {
+      display: flex;
+      height: 100vh;
+      transition: transform 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      will-change: transform;
+    }
+
+    .slider.dragging {
+      transition: none;
+    }
+
+    /* Each video slide */
+    .slide {
+      min-width: 100vw;
+      height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+    }
+
+    .slide video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    /* Video overlay info */
+    .video-info {
+      position: absolute;
+      bottom: 80px;
+      left: 16px;
+      right: 80px;
+      z-index: 10;
+    }
+
+    .video-info .author {
+      color: #fff;
+      font-size: 17px;
+      font-weight: 700;
+      margin-bottom: 8px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .video-info .description {
+      color: #fff;
+      font-size: 14px;
+      line-height: 1.4;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .video-info .music {
+      display: flex;
+      align-items: center;
+      margin-top: 10px;
+      color: #fff;
+      font-size: 13px;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .video-info .music svg {
+      margin-right: 6px;
+    }
+
+    .music-name {
+      display: inline-block;
+      max-width: 200px;
+      white-space: nowrap;
+      overflow: hidden;
+      animation: marquee 5s linear infinite;
+    }
+
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* Side actions */
+    .side-actions {
+      position: absolute;
+      right: 12px;
+      bottom: 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      z-index: 10;
+    }
+
+    .action-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .action-btn .icon {
+      width: 44px;
+      height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .action-btn .icon svg {
+      filter: drop-shadow(0 1px 3px rgba(0,0,0,0.5));
+    }
+
+    .action-btn .count {
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+    }
+
+    .action-btn.liked .icon svg path {
+      fill: #FE2C55;
+    }
+
+    /* Avatar */
+    .avatar-wrapper {
+      position: relative;
+      margin-bottom: 4px;
+    }
+
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      overflow: hidden;
+      background: #333;
+    }
+
+    .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .follow-badge {
+      position: absolute;
+      bottom: -6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 20px;
+      height: 20px;
+      background: #FE2C55;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: #fff;
+      font-weight: bold;
+    }
+
+    /* Music disc */
+    .music-disc {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #282828;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: spin 3s linear infinite;
+      border: 8px solid #333;
+    }
+
+    .music-disc-inner {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #555;
+    }
+
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Bottom bar */
+    .bottom-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      padding: 8px 0 20px;
+      background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
+    }
+
+    .bottom-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    .bottom-item svg {
+      opacity: 0.7;
+    }
+
+    .bottom-item.active svg {
+      opacity: 1;
+    }
+
+    .bottom-item span {
+      color: rgba(255,255,255,0.7);
+      font-size: 10px;
+    }
+
+    .bottom-item.active span {
+      color: #fff;
+    }
+
+    .create-btn {
+      width: 44px;
+      height: 30px;
+      background: linear-gradient(135deg, #25F4EE, #FE2C55);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .create-btn::after {
+      content: '+';
+      color: #000;
+      font-size: 22px;
+      font-weight: bold;
+      background: #fff;
+      width: 36px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+    }
+
+    /* Progress bar */
+    .progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: rgba(255,255,255,0.2);
+      z-index: 20;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #fff;
+      width: 0%;
+      transition: width 0.3s linear;
+    }
+
+    /* Swipe indicator */
+    .swipe-hint {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: rgba(255,255,255,0.8);
+      font-size: 14px;
+      background: rgba(0,0,0,0.6);
+      padding: 10px 20px;
+      border-radius: 20px;
+      z-index: 200;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .swipe-hint.show {
+      opacity: 1;
+    }
+
+    /* Loading spinner */
+    .loading {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+    }
+
+    .loading::after {
+      content: '';
+      display: block;
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* Play/Pause overlay */
+    .play-overlay {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      z-index: 15;
+      opacity: 0;
+      transition: all 0.2s ease;
+    }
+
+    .play-overlay.show {
+      transform: translate(-50%, -50%) scale(1);
+      opacity: 0.7;
+    }
+
+    /* Swipe arrows */
+    .swipe-arrows {
+      position: fixed;
+      bottom: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 40px;
+      z-index: 100;
+    }
+
+    .arrow-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: background 0.2s;
+    }
+
+    .arrow-btn:hover {
+      background: rgba(255,255,255,0.3);
+    }
+
+    .arrow-btn svg {
+      fill: #fff;
+    }
+
+    .arrow-btn.disabled {
+      opacity: 0.3;
+      pointer-events: none;
+    }
+
+    /* Video counter */
+    .video-counter {
+      position: fixed;
+      top: 50px;
+      right: 16px;
+      color: rgba(255,255,255,0.7);
+      font-size: 13px;
+      z-index: 100;
+      background: rgba(0,0,0,0.4);
+      padding: 4px 10px;
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <div class="top-bar">
+      <div class="tab">Following</div>
+      <div class="tab active">For You</div>
+    </div>
+
+    <!-- Video Counter -->
+    <div class="video-counter">
+      <span id="currentNum">1</span> / <span id="totalNum">5</span>
+    </div>
+
+    <!-- Swipe Hint -->
+    <div class="swipe-hint" id="swipeHint"></div>
+
+    <!-- Slider -->
+    <div class="slider" id="slider"></div>
+
+    <!-- Swipe arrows for desktop -->
+    <div class="swipe-arrows">
+      <div class="arrow-btn" id="prevBtn" onclick="goTo(currentIndex - 1)">
+        <svg width="20" height="20" viewBox="0 0 24 24"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+      </div>
+      <div class="arrow-btn" id="nextBtn" onclick="goTo(currentIndex + 1)">
+        <svg width="20" height="20" viewBox="0 0 24 24"><path d="M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"/></svg>
+      </div>
+    </div>
+
+    <!-- Bottom Bar -->
+    <div class="bottom-bar">
+      <div class="bottom-item active">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12 2L2 12h3v8h6v-6h2v6h6v-8h3L12 2z"/></svg>
+        <span>Home</span>
+      </div>
+      <div class="bottom-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        <span>Discover</span>
+      </div>
+      <div class="bottom-item">
+        <div class="create-btn"></div>
+      </div>
+      <div class="bottom-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
+        <span>Inbox</span>
+      </div>
+      <div class="bottom-item">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+        <span>Me</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Video data - 5 sample videos from public sources
+    const videos = [
+      {
+        src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+        author: '@nature_vibes',
+        description: 'Amazing fire show! This is absolutely incredible #fire #nature #viral',
+        music: 'Original Sound - nature_vibes',
+        likes: '328.5K',
+        comments: '4,521',
+        shares: '12.3K',
+        bookmarks: '8,901'
+      },
+      {
+        src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
+        author: '@adventure_time',
+        description: 'The great escape begins now! Who is ready? #adventure #escape #trending',
+        music: 'Escape Plan - Travis Scott',
+        likes: '1.2M',
+        comments: '15.8K',
+        shares: '45.2K',
+        bookmarks: '23.1K'
+      },
+      {
+        src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
+        author: '@fun_factory',
+        description: 'Having the time of our lives! Share with a friend #fun #party #weekend',
+        music: 'Good Times - Nile Rodgers',
+        likes: '567.3K',
+        comments: '8,234',
+        shares: '21.5K',
+        bookmarks: '14.7K'
+      },
+      {
+        src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerJoyrides.mp4',
+        author: '@speed_demon',
+        description: 'Joyride through the city streets at sunset #cars #speed #sunset #fyp',
+        music: 'Night Drive - synthwave mix',
+        likes: '892.1K',
+        comments: '11.2K',
+        shares: '34.8K',
+        bookmarks: '19.5K'
+      },
+      {
+        src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerMeltdowns.mp4',
+        author: '@movie_clips',
+        description: 'Epic movie moment that gives chills every time #movies #cinema #epic',
+        music: 'Epic Orchestral - Hans Zimmer',
+        likes: '2.1M',
+        comments: '28.3K',
+        shares: '67.9K',
+        bookmarks: '45.2K'
+      }
+    ];
+
+    const slider = document.getElementById('slider');
+    let currentIndex = 0;
+    let startX = 0;
+    let currentX = 0;
+    let isDragging = false;
+
+    // Build slides
+    function buildSlides() {
+      videos.forEach((video, i) => {
+        const slide = document.createElement('div');
+        slide.className = 'slide';
+        slide.innerHTML = `
+          <div class="loading"></div>
+          <video
+            src="${video.src}"
+            loop
+            muted
+            playsinline
+            preload="${i === 0 ? 'auto' : 'metadata'}"
+          ></video>
+          <div class="progress-bar"><div class="progress-fill" id="progress-${i}"></div></div>
+          <div class="play-overlay" id="playOverlay-${i}">
+            <svg width="60" height="60" viewBox="0 0 24 24" fill="rgba(255,255,255,0.9)"><path d="M8 5v14l11-7z"/></svg>
+          </div>
+          <div class="video-info">
+            <div class="author">${video.author}</div>
+            <div class="description">${video.description}</div>
+            <div class="music">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="#fff"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+              <span class="music-name">${video.music}  ${video.music}  </span>
+            </div>
+          </div>
+          <div class="side-actions">
+            <div class="action-btn avatar-wrapper">
+              <div class="avatar">
+                <img src="https://api.dicebear.com/7.x/avataaars/svg?seed=${video.author}" alt="avatar">
+              </div>
+              <div class="follow-badge">+</div>
+            </div>
+            <div class="action-btn" onclick="toggleLike(this)">
+              <div class="icon">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="#fff"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+              </div>
+              <span class="count">${video.likes}</span>
+            </div>
+            <div class="action-btn">
+              <div class="icon">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="#fff"><path d="M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18z"/></svg>
+              </div>
+              <span class="count">${video.comments}</span>
+            </div>
+            <div class="action-btn">
+              <div class="icon">
+                <svg width="30" height="30" viewBox="0 0 24 24" fill="#fff"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>
+              </div>
+              <span class="count">${video.shares}</span>
+            </div>
+            <div class="action-btn">
+              <div class="icon">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="#fff"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+              </div>
+              <span class="count">${video.bookmarks}</span>
+            </div>
+            <div class="music-disc">
+              <div class="music-disc-inner"></div>
+            </div>
+          </div>
+        `;
+        slider.appendChild(slide);
+
+        // Video events
+        const vid = slide.querySelector('video');
+        vid.addEventListener('loadeddata', () => {
+          slide.querySelector('.loading').style.display = 'none';
+        });
+        vid.addEventListener('timeupdate', () => {
+          if (vid.duration) {
+            const pct = (vid.currentTime / vid.duration) * 100;
+            document.getElementById(`progress-${i}`).style.width = pct + '%';
+          }
+        });
+
+        // Tap to play/pause
+        vid.addEventListener('click', (e) => {
+          if (Math.abs(currentX) > 5) return;
+          togglePlayPause(i);
+        });
+      });
+    }
+
+    function togglePlayPause(index) {
+      const vid = document.querySelectorAll('.slide video')[index];
+      const overlay = document.getElementById(`playOverlay-${index}`);
+      if (vid.paused) {
+        vid.play();
+        overlay.innerHTML = '<svg width="60" height="60" viewBox="0 0 24 24" fill="rgba(255,255,255,0.9)"><path d="M8 5v14l11-7z"/></svg>';
+      } else {
+        vid.pause();
+        overlay.innerHTML = '<svg width="60" height="60" viewBox="0 0 24 24" fill="rgba(255,255,255,0.9)"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+      }
+      overlay.classList.add('show');
+      setTimeout(() => overlay.classList.remove('show'), 600);
+    }
+
+    function toggleLike(btn) {
+      btn.classList.toggle('liked');
+    }
+
+    function goTo(index) {
+      if (index < 0 || index >= videos.length) return;
+
+      // Pause current video
+      const allVids = document.querySelectorAll('.slide video');
+      allVids[currentIndex].pause();
+
+      currentIndex = index;
+      updateSlider();
+
+      // Play new video
+      const newVid = allVids[currentIndex];
+      newVid.currentTime = 0;
+      newVid.play().catch(() => {});
+
+      updateArrows();
+      document.getElementById('currentNum').textContent = currentIndex + 1;
+    }
+
+    function updateSlider() {
+      slider.style.transform = `translateX(-${currentIndex * 100}vw)`;
+    }
+
+    function updateArrows() {
+      document.getElementById('prevBtn').classList.toggle('disabled', currentIndex === 0);
+      document.getElementById('nextBtn').classList.toggle('disabled', currentIndex === videos.length - 1);
+    }
+
+    // Touch events
+    slider.addEventListener('touchstart', (e) => {
+      startX = e.touches[0].clientX;
+      currentX = 0;
+      isDragging = true;
+      slider.classList.add('dragging');
+    }, { passive: true });
+
+    slider.addEventListener('touchmove', (e) => {
+      if (!isDragging) return;
+      currentX = e.touches[0].clientX - startX;
+      const offset = -(currentIndex * window.innerWidth) + currentX;
+      slider.style.transform = `translateX(${offset}px)`;
+    }, { passive: true });
+
+    slider.addEventListener('touchend', () => {
+      isDragging = false;
+      slider.classList.remove('dragging');
+      const threshold = window.innerWidth * 0.2;
+      if (currentX < -threshold && currentIndex < videos.length - 1) {
+        goTo(currentIndex + 1);
+      } else if (currentX > threshold && currentIndex > 0) {
+        goTo(currentIndex - 1);
+      } else {
+        updateSlider();
+      }
+      currentX = 0;
+    });
+
+    // Mouse drag for desktop
+    let mouseDown = false;
+    let mouseStartX = 0;
+    let mouseDeltaX = 0;
+
+    slider.addEventListener('mousedown', (e) => {
+      mouseDown = true;
+      mouseStartX = e.clientX;
+      mouseDeltaX = 0;
+      slider.classList.add('dragging');
+      e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!mouseDown) return;
+      mouseDeltaX = e.clientX - mouseStartX;
+      currentX = mouseDeltaX;
+      const offset = -(currentIndex * window.innerWidth) + mouseDeltaX;
+      slider.style.transform = `translateX(${offset}px)`;
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!mouseDown) return;
+      mouseDown = false;
+      slider.classList.remove('dragging');
+      const threshold = window.innerWidth * 0.15;
+      if (mouseDeltaX < -threshold && currentIndex < videos.length - 1) {
+        goTo(currentIndex + 1);
+      } else if (mouseDeltaX > threshold && currentIndex > 0) {
+        goTo(currentIndex - 1);
+      } else {
+        updateSlider();
+      }
+      mouseDeltaX = 0;
+      currentX = 0;
+    });
+
+    // Keyboard navigation
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowLeft') goTo(currentIndex - 1);
+      if (e.key === 'ArrowRight') goTo(currentIndex + 1);
+      if (e.key === ' ') { e.preventDefault(); togglePlayPause(currentIndex); }
+    });
+
+    // Init
+    buildSlides();
+    updateArrows();
+
+    // Auto-play first video (muted to comply with autoplay policies)
+    const firstVid = document.querySelector('.slide video');
+    firstVid.play().catch(() => {});
+
+    // Show swipe hint for first-time
+    const hint = document.getElementById('swipeHint');
+    hint.textContent = 'Swipe left/right or use arrow keys';
+    hint.classList.add('show');
+    setTimeout(() => hint.classList.remove('show'), 3000);
+  </script>
+</body>
+</html>
